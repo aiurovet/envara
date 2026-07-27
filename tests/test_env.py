@@ -4426,7 +4426,7 @@ class TestEnvSplit:
         assert result_true == ["hello", "world"]
 
 
-class TestEnvBreakArgs:
+class TestEnvGroupArgs:
     @pytest.mark.parametrize(
         "args,chars,expected_proper,expected_other,expected_piped",
         [
@@ -4457,7 +4457,7 @@ class TestEnvBreakArgs:
             (["|", ">", "out"], EnvChars.WINDOWS, [], ["|", ">", "out"], True),
         ],
     )
-    def test_break_args(
+    def test_group_args(
         self,
         args: list[str],
         chars: EnvCharsData,
@@ -4465,13 +4465,13 @@ class TestEnvBreakArgs:
         expected_other: list[str],
         expected_piped: bool,
     ):
-        proper, other, piped = Env.break_args(args, chars=chars)
+        proper, other, piped = Env.group_args(args, chars=chars)
         assert proper == expected_proper
         assert other == expected_other
         assert piped == expected_piped
 
-    def test_break_args_default_chars(self):
-        proper, other, piped = Env.break_args([])
+    def test_group_args_default_chars(self):
+        proper, other, piped = Env.group_args([])
         assert proper == []
         assert other == []
         assert piped is False
@@ -5236,6 +5236,106 @@ class TestPosixWindows:
         self, input_str: str, vars: dict[str, str], expected: str
     ):
         result, quote_type = Env.strip(input_str, chars=EnvChars.POSIX_WINDOWS)  # type: ignore[reportArgumentType]
+        assert result == expected
+
+
+class TestPosixVms:
+    """Tests for EnvChars.POSIX_VMS — currently aliases POSIX_WINDOWS ($ expand, ^ escape, no [] or ; in cmd_ops)."""
+
+    def test_posix_vms_is_posix_windows_alias(self):
+        """POSIX_VMS is the same object as POSIX_WINDOWS."""
+        assert EnvChars.POSIX_VMS is EnvChars.POSIX_WINDOWS
+
+    def test_posix_vms_escape_is_caret(self):
+        """Uses ^ as escape (VMS convention, avoids backslash confusion with paths)."""
+        assert EnvChars.POSIX_VMS.escape == "^"
+
+    def test_posix_vms_cmd_ops(self):
+        """POSIX_VMS should lack [] and ; (VMS path delimiters) unlike POSIX."""
+        assert "[]" not in EnvChars.POSIX_VMS.cmd_ops
+        assert ";" not in EnvChars.POSIX_VMS.cmd_ops
+        for ch in "|&<>()":
+            assert ch in EnvChars.POSIX_VMS.cmd_ops
+
+    def test_posix_vms_posix_style_fields(self):
+        """POSIX-style expansion characters are preserved."""
+        vms = EnvChars.POSIX_VMS
+        assert vms.expand == "$"
+        assert vms.windup == ""
+        assert vms.cutter == "#"
+        assert vms.hard_quote == "'"
+        assert vms.normal_quote == '"'
+
+    @pytest.mark.parametrize(
+        "input_str,vars,expected",
+        [
+            # env var expansion (POSIX-style $)
+            ("${VAR}", {"VAR": "val"}, "val"),
+            ("$VAR", {"VAR": "val"}, "val"),
+            ("${VAR:-default}", {}, "default"),
+            ("${VAR:+set}", {"VAR": "x"}, "set"),
+            ("${VAR}", {}, "${VAR}"),
+            # unescape with ^
+            ("hello^nworld", {}, "hello\nworld"),
+            ("hello^tworld", {}, "hello\tworld"),
+            ("hello^rworld", {}, "hello\rworld"),
+            ("hello^aworld", {}, "hello\x07world"),
+            ("hello^bworld", {}, "hello\x08world"),
+            ("hello^fworld", {}, "hello\x0cworld"),
+            ("hello^vworld", {}, "hello\x0bworld"),
+            # escaped caret
+            ("hello^^world", {}, "hello^world"),
+            # hex unicode
+            ("hello^x41world", {}, "helloAworld"),
+            # backslash is literal (not escape)
+            ("hello\\nworld", {}, "hello\\nworld"),
+            ("hello\\tworld", {}, "hello\\tworld"),
+            # no special chars
+            ("hello world", {}, "hello world"),
+        ],
+    )
+    def test_expand_posix_vms(
+        self, input_str: str, vars: dict[str, str], expected: str
+    ):
+        result = Env.expand(
+            input_str,
+            vars=vars,
+            chars=EnvChars.POSIX_VMS,  # type: ignore[reportArgumentType]
+        )
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "input_str,expected",
+        [
+            # pipe, ampersand, angles — split (present in cmd_ops)
+            ("a|b", ["a", "|", "b"]),
+            ("a&b", ["a", "&", "b"]),
+            ("a<b", ["a", "<", "b"]),
+            ("a>b", ["a", ">", "b"]),
+            # parentheses — split
+            ("a(b)", ["a", "(", "b", ")"]),
+            # square brackets — NOT split (absent from cmd_ops)
+            ("a[b]c", ["a[b]c"]),
+            # semicolon — NOT split (absent from cmd_ops)
+            ("a;b", ["a;b"]),
+            # glued IO redirection
+            ("2>&1", ["2>&1"]),
+        ],
+    )
+    def test_split_glued_posix_vms(self, input_str: str, expected: list[str]):
+        result = EnvChars.POSIX_VMS.split_glued(input_str)
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "input_str,expected",
+        [
+            ("testing", "testing"),
+            ("'testing'", "'testing'"),
+            ('"testing"', '"testing"'),
+        ],
+    )
+    def test_strip_posix_vms(self, input_str: str, expected: str):
+        result, quote_type = Env.strip(input_str, chars=EnvChars.POSIX_VMS)  # type: ignore[reportArgumentType]
         assert result == expected
 
 

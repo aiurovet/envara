@@ -1,3 +1,9 @@
+## 0.6.9
+
+Breaking: refactored (renamed) `Env.break_args()` to `Env.group_args()` to avoid ambiguity with `Env.split()`.
+Added `EnvChars.POSIX_VMS` (merely points to `EnvChars.POSIX_WINDOWS`, as these are similar)
+Updated tests, fixed minor Pylance issues about undefined types of local variables
+
 ## 0.6.8
 
 Added ability to pass `None` as `flags` to `Env.split()` for a pure split without calling `Env.expand()` for every token; removed dependency on `shlex.split()`

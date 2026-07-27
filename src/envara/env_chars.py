@@ -50,7 +50,10 @@ class EnvChars:
         escape="^",
         cmd_ops=__cmd_ops_windows,
     )
-    """`POSIX`-specific set of environment-related characters with `Windows`-style escape to allow `POSIX`-like expansions on `Windows`."""
+    """`POSIX`-specific set of environment-related characters with `Windows`-style path-compliant escape to allow `POSIX`-like expansions on `Windows`."""
+
+    POSIX_VMS: ClassVar[EnvCharsData] = POSIX_WINDOWS
+    """`POSIX`-specific set of environment-related characters to allow `POSIX`-like expansions on `VMS`."""
 
     VMS: ClassVar = EnvCharsData(
         is_posix=False,

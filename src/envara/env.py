@@ -88,55 +88,6 @@ class Env:
     ###########################################################################
 
     @staticmethod
-    def break_args(
-        args: list[str],
-        chars: EnvCharsData | None = None
-    ) -> tuple[list[str], list[str], bool]:
-        """
-        Break `args` into the args that directly belong to an app and the ones
-        that don't. Typically, the latter would start with a pipe character
-        `|` or a parenthesis, or angle brackets for I/O redirection. Basically,
-        it allows to get the list of "proper" arguments and the list of the
-        "other", or "towed", arguments, as well as to determine whether the
-        latter start with a pipe.
-
-        :param args: List of arguments to search.
-        :type args: ``list[str]``
-
-        :param chars: An object to take ``cmd_ops`` from.
-        :type chars: ``EnvCharsData``
-
-        :returns: A tuple of two arrays of arguments, and piping indicator.
-        :rtype: ``tuple[list[str], list[str], bool]``
-        """
-        cmd_ops = EnvChars.Current.cmd_ops if chars is None else chars.cmd_ops
-
-        is_found = False
-        offset = -1
-
-        for arg in args:
-            if is_found:
-                break
-            offset += 1
-            for c in cmd_ops:
-                if arg.startswith(c):
-                    is_found = True
-                    break
-
-        if is_found:
-            own_args = args[0:offset]
-            tow_args = args[offset:]
-            is_piped = Env.startswith_pipe(tow_args[0])
-        else:
-            own_args = args
-            tow_args = []
-            is_piped = False
-
-        return own_args, tow_args, is_piped
-
-    ###########################################################################
-
-    @staticmethod
     def escape(
         input: str | None,
         chars: EnvCharsData | None = None
@@ -741,7 +692,7 @@ class Env:
                     continue
 
             if is_bktick_cmd and (ch == bktick):
-                j = i + 1
+                j: int = i + 1
                 while j < inp_len:
                     if s[j] == bktick:
                         break
@@ -1276,6 +1227,55 @@ class Env:
         # Return the accumulated list
 
         return result
+
+    ###########################################################################
+
+    @staticmethod
+    def group_args(
+        args: list[str],
+        chars: EnvCharsData | None = None
+    ) -> tuple[list[str], list[str], bool]:
+        """
+        Break `args` into the args that directly belong to an app and the ones
+        that don't. Typically, the latter would start with a pipe character
+        `|` or a parenthesis, or angle brackets for I/O redirection. Basically,
+        it allows to get the list of "proper" arguments and the list of the
+        "other", or "towed", arguments, as well as to determine whether the
+        latter start with a pipe.
+
+        :param args: List of arguments to search.
+        :type args: ``list[str]``
+
+        :param chars: An object to take ``cmd_ops`` from.
+        :type chars: ``EnvCharsData``
+
+        :returns: A tuple of two arrays of arguments, and piping indicator.
+        :rtype: ``tuple[list[str], list[str], bool]``
+        """
+        cmd_ops = EnvChars.Current.cmd_ops if chars is None else chars.cmd_ops
+
+        is_found = False
+        offset = -1
+
+        for arg in args:
+            if is_found:
+                break
+            offset += 1
+            for c in cmd_ops:
+                if arg.startswith(c):
+                    is_found = True
+                    break
+
+        if is_found:
+            own_args = args[0:offset]
+            tow_args = args[offset:]
+            is_piped = Env.startswith_pipe(tow_args[0])
+        else:
+            own_args = args
+            tow_args = []
+            is_piped = False
+
+        return own_args, tow_args, is_piped
 
     ###########################################################################
 

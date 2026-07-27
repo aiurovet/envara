@@ -147,6 +147,7 @@ Platform-specific character sets (`EnvChars`):
 
 - `EnvChars.POSIX` — `$` expansion, `\` escape, `'` hard quote, `"` normal quote
 - `EnvChars.POSIX_WINDOWS` — Same as `POSIX` but with `^` escape (compatible with Windows paths)
+- `EnvChars.POSIX_VMS` — Same as `POSIX_WINDOWS`, alias for POSIX-style expansion with `^` escape (OpenVMS-compatible)
 - `EnvChars.WINDOWS` — `%NAME%` expansion, `^` escape, `"` normal quote
 - `EnvChars.VMS` — `'NAME'` expansion, `^` escape, `"` normal quote
 - `EnvChars.Default` — OS-detected default (auto-initialized at import)
@@ -159,7 +160,7 @@ Key methods:
 
 Each `EnvCharsData` instance also exposes:
 
-- `.copy_with(**overrides)` — create a modified copy (used internally for `POSIX_WINDOWS`)
+- `.copy_with(is_posix, is_windows, expand, windup, escape, cutter, hard_quote, normal_quote, cmd_ops)` — create a modified copy, replacing any given properties (used internally for `POSIX_WINDOWS`)
 - `.split_glued()` — split "glued" parts of an argument like pipe or angle brackets without surrounding spaces.
 - `.expand_len`, `.windup_len`, `.escape_len`, `.cutter_len`, `.hard_quote_len`, `.normal_quote_len` — cached string lengths of each special character.
 - `.all_quotes` — combined string of normal and hard quote characters.
@@ -174,13 +175,13 @@ Key static methods:
 - `Env.quote(str, ...)` — enclose in quotes with proper escape handling.
 - `Env.split(str, ...)` — split into command-line arguments — portable and more advanced than `shlex.split()`.
 - `Env.join(list, ...)` — join arguments back into a single string, escaping internal spaces rather than enclosing the respective argument in double-quotes (this reflects on Windows treatment of double-quotes passed to the application as normal characters).
-- `Env.break_args(list, ...)` — split arguments into proper (app) args and towed (other) args (like pipes, I/O redirections and logical operators), with a piping indicator.
+- `Env.group_args(list, ...)` — split arguments into a list of proper (app) args and a list of towed (other) args (like pipes, I/O redirections and logical operators), with a piping indicator.
 - `Env.escape(str, ...)` — escape whitespace and escape characters in a string (used internally by `join()`).
 - `Env.startswith_pipe(list|str|None)` — check whether a string or the first element of a string list represents a pipe (`|`) operator or starts with one, but not with `||`.
 
 ### `EnvFile` class
 
-Reads series of `key=value` lines from `env` files, removes line comments, expands environment variables and the calling application's command-line arguments. It also expands escaped characters, and sets or updates those as environment variables. As well as allows hierarchical OS-specific stacking of such files. The latter feature allows you to smooth out the differences beween the OSes like Google Chrome's executable being `google-chrome` on Linux, `chrome` on _BSD_ and _Windows_, and a complex path on _macOS_. Env files could be .env (the first to parse), posix.env (common for all UNIX-like platforms), bsd_env, env-linux, etc. You can define your custom env file that will be loaded after the whole current platform stack got loaded, as well as runtime environment-specific (prod.env, uat.env, dev.env) and language-specific (env.fr, -en_env_x, etc.)
+Reads series of `key=value` lines from `env` files, removes line comments, expands environment variables and the calling application's command-line arguments. It also expands escaped characters, and sets or updates those as environment variables. As well as allows hierarchical OS-specific stacking of such files. The latter feature allows you to smooth out the differences between the OSes like Google Chrome's executable being `google-chrome` on Linux, `chrome` on _BSD_ and _Windows_, and a complex path on _macOS_. Env files could be .env (the first to parse), posix.env (common for all UNIX-like platforms), bsd_env, env-linux, etc. You can define your custom env file that will be loaded after the whole current platform stack got loaded, as well as runtime environment-specific (prod.env, uat.env, dev.env) and language-specific (env.fr, -en_env_x, etc.)
 
 Key class constants:
 
