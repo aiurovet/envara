@@ -485,6 +485,10 @@ class TestEnvExpandSimple:
             ("%VAR", None, None, "%VAR"),
             ("%VAR:~0,3%", {"VAR": "hello"}, None, "hel"),
             ("%VAR:~-3%", {"VAR": "hello"}, None, "llo"),
+            ("%VAR:old=new%", {"VAR": "old foo old"}, None, "new foo new"),
+            ("%VAR:old=%", {"VAR": "old foo"}, None, " foo"),
+            ("%VAR:x=y%", {"VAR": "abc"}, None, "abc"),
+            ("%UNKNOWN:a=b%", {}, None, "%UNKNOWN:a=b%"),
         ],
     )
     def test_expand_simple(
@@ -3431,6 +3435,64 @@ class TestExpandSimpleCompleteCoverage:
         """Line 713: input=None returns empty string"""
         result = Env._Env__expand_simple(None, chars=EnvChars.WINDOWS)  # type: ignore
         assert result is None
+
+
+class TestExpandSimpleSubstitution:
+    """Tests for Windows substitution %VAR:old=new%"""
+
+    def test_replace_all_occurrences(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:old=new%", vars={"VAR": "old foo old"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "new foo new"
+
+    def test_remove_occurrences(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:old=%", vars={"VAR": "old foo old"}, chars=EnvChars.WINDOWS
+        )
+        assert result == " foo "
+
+    def test_no_match_returns_original(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:x=y%", vars={"VAR": "abc"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "abc"
+
+    def test_var_not_set_unchanged(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%UNKNOWN:a=b%", vars={}, chars=EnvChars.WINDOWS
+        )
+        assert result == "%UNKNOWN:a=b%"
+
+    def test_empty_base_unchanged(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%:old=new%", vars={"VAR": "value"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "%:old=new%"
+
+    def test_empty_old_unchanged(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:=new%", vars={"VAR": "value"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "%VAR:=new%"
+
+    def test_no_equals_unchanged(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:something%", vars={"VAR": "value"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "%VAR:something%"
+
+    def test_equals_in_replacement(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "%VAR:old=a=b%", vars={"VAR": "old x"}, chars=EnvChars.WINDOWS
+        )
+        assert result == "a=b x"
+
+    def test_not_applied_to_vms(self):
+        result = Env._Env__expand_simple(  # type: ignore
+            "'VAR:old=new'", vars={"VAR:old=new": "value"}, chars=EnvChars.VMS
+        )
+        assert result == "value"
 
 
 class TestExpandSimpleFinalCoverage:

@@ -307,6 +307,7 @@ This method of expansion supports:
 
 - Windows-style `%NAME%`, `%1`, `%*`, `%%`, and simple `%~` modifiers (e.g., `%~dp1`) for extracting path components on Windows-like inputs.
 - A substring form for named variables using the syntax `%NAME:~start[,length]%` — negative `start` counts from the end.
+- A substitution form for named variables using the syntax `%NAME:old=new%` — each occurrence of `old` is replaced with `new` (use `%NAME:old=%` to remove occurrences).
 - Even more limited OpenVMS-like variables expansion `'NAME'`.
 
 It is implemented via `Env.expand(...)` which eventually calls private method `__expand_simple(...)`.

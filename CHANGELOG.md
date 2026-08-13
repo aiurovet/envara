@@ -1,3 +1,7 @@
+## 0.7.0
+
+Added previously missing substring substitution to Env.__expand_simple() when is_windows is True.
+
 ## 0.6.9
 
 Breaking: refactored (renamed) `Env.break_args()` to `Env.group_args()` to avoid ambiguity with `Env.split()`.

@@ -1119,6 +1119,26 @@ class Env:
                 i = k + 1
                 continue
 
+            if is_windows and (":" in token) and ("=" in token):
+                base, spec = token.split(":", 1)
+                if not base:
+                    out.append(expand_char + token + windup_char)
+                    i = k + 1
+                    continue
+                old, new = spec.split("=", 1)
+                if old == "":
+                    out.append(expand_char + token + windup_char)
+                    i = k + 1
+                    continue
+                val = vars.get(base)
+                if val is None:
+                    out.append(expand_char + token + windup_char)
+                    i = k + 1
+                    continue
+                out.append(val.replace(old, new))
+                i = k + 1
+                continue
+
             name = token
             val = vars.get(name)
             if val is None:
