@@ -4,6 +4,8 @@
 # Environment-related filtering helpers (mainly, for EnvFile)
 ###############################################################################
 
+from __future__ import annotations
+
 from functools import cmp_to_key
 
 from envara.env_filter import EnvFilter

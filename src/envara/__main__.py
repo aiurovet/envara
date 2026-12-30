@@ -4,6 +4,10 @@
 # envara (C) Alexander Iurovetski 2026
 #
 # Main module to present a minimal help
+#
+# deactivate; rm -rf .venv; python3 -m venv .venv && source .venv/bin/activate
+# pip install black pytest pytest_cov pytest-mock
+#
 ###############################################################################
 
 

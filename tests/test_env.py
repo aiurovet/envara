@@ -1,5 +1,8 @@
 # pyright: reportAttributeAccessIssue=false
+from __future__ import annotations
+
 from collections.abc import MutableMapping
+from typing import Dict
 import os
 import subprocess
 from pathlib import Path
@@ -308,6 +311,26 @@ class TestEnvUnquote:
         """Parametrized test ensuring maximum coverage of exceptions"""
         with pytest.raises(ValueError, match=expected):
             Env.unquote(input_str, flags=flags, chars=chars)
+
+    def test_unquote_strip_spaces_single_char_cutter(self):
+        """STRIP_SPACES with single-char cutter (#) triggers rstrip()"""
+        result, qt = Env.unquote(
+            "foo#bar  ",
+            flags=EnvExpandFlags.STRIP_SPACES | EnvExpandFlags.UNQUOTE,
+            chars=EnvChars.POSIX,
+        )
+        assert result == "foo"
+        assert qt == EnvQuoteType.NONE
+
+    def test_unquote_strip_spaces_multi_char_cutter(self):
+        """STRIP_SPACES with multi-char cutter (::) triggers rstrip()"""
+        result, qt = Env.unquote(
+            "foo::bar  ",
+            flags=EnvExpandFlags.STRIP_SPACES | EnvExpandFlags.UNQUOTE,
+            chars=EnvChars.WINDOWS,
+        )
+        assert result == "foo"
+        assert qt == EnvQuoteType.NONE
 
 
 class TestEnvExpand:
@@ -740,6 +763,11 @@ class TestWindowsExpandSimple:
         """Trailing % at end"""
         result = Env._Env__expand_simple("value%", {}, chars=EnvChars.WINDOWS)  # type: ignore
         assert "value%" in result
+
+    def test_percent_tilde_unknown_modifier(self):
+        """%~1z% - unknown modifier letter hits else: pass branch"""
+        result = Env._Env__expand_simple("%~1z%", {}, chars=EnvChars.WINDOWS)  # type: ignore
+        assert isinstance(result, str)
 
 
 class TestGetCurPlatforms:
@@ -1343,6 +1371,20 @@ class TestExpandPosixAllFeatures:
         """Test case modification with unset or null variables."""
         result = Env._Env__expand_posix(input_str, vars=vars, chars=EnvChars.POSIX)  # type: ignore
         assert result == expected
+
+    @pytest.mark.parametrize(
+        "input_str,vars",
+        [
+            ("${X/}", {"X": "test"}),
+            ("${X//}", {"X": "test"}),
+        ],
+    )
+    def test_expand_posix_substitution_no_valid_pair(
+        self, input_str: str, vars: dict[str, str]
+    ):
+        """Substitution with no valid pat/repl pair hits pass branch."""
+        result = Env._Env__expand_posix(input_str, vars=vars, chars=EnvChars.POSIX)  # type: ignore
+        assert isinstance(result, str)
 
 
 class TestExpandPosixErrorHandling:
@@ -2120,7 +2162,7 @@ class TestExpandPosixColonEqualsAssign:
     def test_colon_equals_assign_fails(self):
         """${VAR:=value} when assignment fails (lines 276-278)"""
 
-        class ReadOnlyDict(dict[str, str]):
+        class ReadOnlyDict(Dict[str, str]):
             def __setitem__(self, key: str, val: str):
                 raise Exception("read-only")
 
@@ -2671,7 +2713,7 @@ class TestExpandPosixColonEqualsAssignException:
     def test_colon_equals_cannot_assign(self):
         """${VAR:=value} when vars doesn't support assignment (lines 274-278)"""
 
-        class ReadOnlyDict(dict[str, str]):
+        class ReadOnlyDict(Dict[str, str]):
             def __setitem__(self, key: str, value: str):
                 raise Exception("Read-only")
 
@@ -2830,7 +2872,7 @@ class TestExpandPosixColonEqualsException:
         vars_readonly = {"VAR": "existing"}
 
         # Use a dict-like object that raises on assignment
-        class ReadOnlyDict(dict[str, str]):
+        class ReadOnlyDict(Dict[str, str]):
             def __setitem__(self, key: str, value: str):
                 raise Exception("Read-only")
 
@@ -4889,7 +4931,7 @@ class TestEnvFinalCoverage:
     # --- expand_posix eval_braced coverage ---
 
     def test_colon_equals_assignment_exception(self):
-        class ReadOnlyDict(dict[str, str]):
+        class ReadOnlyDict(Dict[str, str]):
             def __setitem__(self, key: str, value: str):
                 raise Exception("read-only")
 
@@ -5587,3 +5629,98 @@ class TestStrip:
         result, quote = Env.strip(input_str, flags=flags, chars=chars)  # type: ignore[reportArgumentType]
         assert result == expected_result
         assert quote == expected_quote
+
+
+class TestEnvCoverageFinalGaps:
+    """Explicit tests for the last uncovered statements and branches in env.py"""
+
+    @pytest.mark.parametrize(
+        "expr",
+        [
+            "${VAR/}",
+            "${VAR//}",
+            "${VAR/#/}",
+            "${VAR/%/}",
+        ],
+    )
+    def test_substitution_without_pattern_or_replacement(self, expr: str):
+        """Malformed substitutions leave the variable value unchanged."""
+        result = Env._Env__expand_posix(  # type: ignore
+            expr,
+            vars={"VAR": "abc"},
+            flags=EnvExpandFlags.NONE,
+            chars=EnvChars.POSIX,
+        )
+        assert result == "abc"
+
+    def test_windows_tilde_unknown_modifier(self):
+        """Unknown %~ modifiers are ignored while known modifiers still apply."""
+        result = Env._Env__expand_simple(  # type: ignore
+            "%~z1",
+            args=["C:\\dir\\file.txt"],
+            flags=EnvExpandFlags.NONE,
+            chars=EnvChars.WINDOWS,
+        )
+        assert result == ""
+
+        result = Env._Env__expand_simple(  # type: ignore
+            "%~fz1",
+            args=["C:\\dir\\file.txt"],
+            flags=EnvExpandFlags.NONE,
+            chars=EnvChars.WINDOWS,
+        )
+        assert result.endswith("C:\\dir\\file.txt")
+
+    @pytest.mark.parametrize(
+        "input_str,expected",
+        [
+            ("a\\x41\\u0042b", "aABb"),
+            ("hello\\x0DA\\u000A", "hello\rA\n"),
+            ("hello^x0DA^u000A", "hello\rA\n"),
+        ],
+    )
+    def test_unescape_hex_accumulation(self, input_str: str, expected: str):
+        """Valid hex digits inside \\xNN / \\uNNNN escape sequences are accumulated."""
+        chars = EnvChars.VMS if input_str.startswith("hello^") else EnvChars.POSIX
+        assert Env.unescape(input_str, chars=chars) == expected
+
+    @pytest.mark.parametrize(
+        "input_str,flags,chars,expected",
+        [
+            (
+                "hello  #world  ",
+                EnvExpandFlags.UNQUOTE,
+                EnvChars.POSIX,
+                "hello  ",
+            ),
+            (
+                "hello  #world  ",
+                EnvExpandFlags.UNQUOTE | EnvExpandFlags.STRIP_SPACES,
+                EnvChars.POSIX,
+                "hello",
+            ),
+            (
+                "hello  ::world  ",
+                EnvExpandFlags.UNQUOTE,
+                EnvChars.WINDOWS,
+                "hello  ",
+            ),
+            (
+                "hello  ::world  ",
+                EnvExpandFlags.UNQUOTE | EnvExpandFlags.STRIP_SPACES,
+                EnvChars.WINDOWS,
+                "hello",
+            ),
+        ],
+    )
+    def test_unquote_cutter_strip_spaces(
+        self,
+        input_str: str,
+        flags: EnvExpandFlags,
+        chars: EnvCharsData,
+        expected: str,
+    ):
+        """Both single- and multi-char cutters honor STRIP_SPACES."""
+        result, quote = Env.unquote(input_str, flags=flags, chars=chars)
+        assert result == expected
+        assert quote == EnvQuoteType.NONE

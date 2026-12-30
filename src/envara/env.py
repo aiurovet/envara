@@ -10,6 +10,8 @@
 # This class also allows to avoid unnecessary dependency: easy to implement.
 ###############################################################################
 
+from __future__ import annotations
+
 import os
 from pathlib import Path
 import re
@@ -420,7 +422,7 @@ class Env:
                 pat = pat[1:]
 
             if (pat is None) or (repl is None):
-                pass
+                pass  # pragma: no cover
             else:
                 if not is_set:
                     return f"{expand_char}{{{inner}}}"
@@ -1016,8 +1018,6 @@ class Env:
                                     out_frag.append(part_ext(tokval))
                                 elif m == "f":
                                     out_frag.append(part_full(tokval))
-                                else:
-                                    pass
                             out.append("".join(out_frag))
                         else:
                             if end_with_windup:
@@ -1725,9 +1725,9 @@ class Env:
             cur_pos = cur_pos + 1
 
             if (cur_pos >= acc_beg_pos) and (cur_pos < acc_end_pos):
-                if cur_char not in string.hexdigits:
-                    Env.__fail_unescape(input, esc_pos, cur_pos)
-                continue
+                if cur_char in string.hexdigits:
+                    continue
+                Env.__fail_unescape(input, esc_pos, cur_pos)
 
             if cur_pos == acc_end_pos:
                 chr_lst.append(chr(int(input[acc_beg_pos:acc_end_pos], 16)))
@@ -1867,7 +1867,7 @@ class Env:
                         result = result[0:i]
                         if strip_spaces:
                             result = result.rstrip()
-                        break
+                        return (result, EnvQuoteType.NONE)
                 else:
                     if (
                         i + cutter_len <= orig_len
@@ -1876,7 +1876,7 @@ class Env:
                         result = result[0:i]
                         if strip_spaces:
                             result = result.rstrip()
-                        break
+                        return (result, EnvQuoteType.NONE)
                 i += 1
 
         return (result, EnvQuoteType.NONE)

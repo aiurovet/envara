@@ -4,6 +4,8 @@
 # String unquoting details
 ###############################################################################
 
+from __future__ import annotations
+
 from typing import ClassVar
 
 from envara.env_chars_data import EnvCharsData

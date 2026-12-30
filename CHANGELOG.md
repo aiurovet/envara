@@ -1,3 +1,7 @@
+## 0.7.1
+
+Lowered the minimum required Python version from 3.11 to 3.8.
+
 ## 0.7.0
 
 Added previously missing substring substitution to Env.__expand_simple() when is_windows is True.
